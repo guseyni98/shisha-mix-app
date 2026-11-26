@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GPT Trading Pro — Canlı</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#111827; --panel2:#1a2332; --text:#e5e7eb;
+    --muted:#9ca3af; --buy:#22c55e; --sell:#ef4444; --accent:#3b82f6;
+    --border:#1f2937; --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--text);padding-bottom:80px}
+  header{padding:16px 16px 8px;display:flex;align-items:center;justify-content:space-between}
+  .brand{font-weight:800;font-size:18px;letter-spacing:.3px}
+  .brand span{color:var(--accent)}
+  .author{font-size:12px;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+        padding:16px;margin:12px 16px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  select,input,button{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);
+        background:var(--panel2);color:var(--text);font-size:15px;outline:none}
+  button.primary{background:var(--accent);border:none;font-weight:700;margin-top:12px}
+  button.primary:active{opacity:.8}
+  .result{text-align:center;padding:24px 16px;border-radius:var(--radius);margin:12px 16px;
+          background:var(--panel);border:1px solid var(--border)}
+  .result.buy{border-color:var(--buy);background:linear-gradient(180deg,#052e16,#111827)}
+  .result.sell{border-color:var(--sell);background:linear-gradient(180deg,#450a0a,#111827)}
+  .result.error{border-color:#f59e0b}
+  .dir{font-size:42px;font-weight:900;letter-spacing:2px}
+  .dir.buy{color:var(--buy)} .dir.sell{color:var(--sell)}
+  .meta{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;
+         background:#1f2937;margin:2px 3px}
+  .badge.weak{background:#78350f;color:#fde68a}
+  .badge.live{background:#065f46;color:#a7f3d0}
+  .ind-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;font-size:13px}
+  .ind{background:var(--panel2);padding:10px;border-radius:10px}
+  .ind b{display:block;font-size:16px;margin-top:4px}
+  .countdown{font-size:28px;font-weight:800;margin-top:10px;font-variant-numeric:tabular-nums}
+  .history{margin:12px 16px}
+  .history h3{font-size:14px;color:var(--muted);font-weight:600;margin:0 0 8px}
+  .h-item{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+          padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;
+          align-items:center;font-size:13px}
+  .h-item .dir{font-size:15px;font-weight:800;letter-spacing:1px}
+  .tabs{display:flex;gap:6px;margin:0 16px 8px;overflow-x:auto}
+  .tab{padding:8px 14px;border-radius:99px;border:1px solid var(--border);background:transparent;
+       color:var(--muted);font-size:13px;white-space:nowrap}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .notice{background:#1e1b4b;border:1px solid #4338ca;color:#c7d2fe;padding:12px 16px;
+          margin:12px 16px;border-radius:12px;font-size:13px;line-height:1.5}
+  .status{font-size:12px;color:var(--muted);margin-top:6px}
+  .copy-btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);
+            padding:10px;border-radius:10px;font-size:14px;margin-top:10px;width:100%}
+  .empty{text-align:center;color:var(--muted);padding:32px 16px;font-size:14px}
+  .otc-warn{background:#3b0764;border:1px solid #7c3aed;color:#ddd6fe;padding:12px 16px;
+            margin:12px 16px;border-radius:12px;font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">GPT <span>Trading</span> Pro</div>
+  <div class="author">Guseyni · Canlı</div>
+</header>
+
+<div id="tgNotice" class="notice" style="display:none">
+  ⚠️ Telegram WebApp mühiti aşkar edilmədi. Bəzi funksiyalar məhdud ola bilər. Saytı HTTPS linkində açın.
+</div>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <label>Aktiv</label>
+      <select id="assetSelect"><option>Yüklənir…</option></select>
+    </div>
+    <div>
+      <label>Müddət</label>
+      <select id="tfSelect">
+        <option value="1">S1</option>
+        <option value="5">S5</option>
+        <option value="15">S15</option>
+        <option value="30">S30</option>
+        <option value="60" selected>M1</option>
+        <option value="300">M5</option>
+        <option value="900">M15</option>
+        <option value="3600">H1</option>
+      </select>
+    </div>
+  </div>
+  <button class="primary" id="analyzeBtn">Canlı analizə başla</button>
+  <div class="status" id="sourceStatus">Mənbə: biquote.io · pulsuz · canlı</div>
+</div>
+
+<div class="tabs" id="catTabs">
+  <button class="tab active" data-cat="all">Hamısı</button>
+  <button class="tab" data-cat="forex">Forex (canlı)</button>
+  <button class="tab" data-cat="crypto">Kripto (canlı)</button>
+  <button class="tab" data-cat="metal">Qızıl (canlı)</button>
+  <button class="tab" data-cat="otc">OTC (mövcud deyil)</button>
+</div>
+
+<div id="resultBox"></div>
+
+<div class="history" id="historyBox" style="display:none">
+  <h3>Son analizlər</h3>
+  <div id="historyList"></div>
+</div>
+
+<script>
+/* ============================================================
+   GPT TRADING PRO — PULSUZ CANLI VERSİYA
+   Mənbə: biquote.io (API açarı yoxdur, CORS açıq, SignalR canlı axın)
+   OTC: pulsuz mənbə yoxdur → texniki vəziyyət göstərilir
+   ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const TF_LABEL = {1:"S1",5:"S5",15:"S15",30:"S30",60:"M1",300:"M5",900:"M15",3600:"H1"};
+const BIQUOTE_BASE = "https://biquote.io";
+
+/* ---------- Telegram ---------- */
+if (window.Telegram?.WebApp) {
+  try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch(e){}
+} else {
+  $("tgNotice").style.display = "block";
+}
+
+/* ---------- DÖVLƏT ---------- */
+let allAssets = [];
+let currentCat = "all";
+let currentSymbol = null;
+let currentTF = 60;
+let lastResult = null;
+let abortCtrl = null;
+let countdownTimer = null;
+let hubConn = null;
+let wsBuffer = [];
+let liveCandles = [];
+
+/* ---------- KÖMƏKÇİ ---------- */
+const fmtPrice = (p, d=5) => Number(p).toFixed(d);
+const bakuTime = (ts) => new Date(ts).toLocaleTimeString("az-AZ",{timeZone:"Asia/Baku"});
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ============================================================
+   AKTİV KATALOQU — biquote.io
+   ============================================================ */
+async function loadAssets(){
+  try{
+    const r = await fetch(`${BIQUOTE_BASE}/api/symbols?liveOnly=true`);
+    if(!r.ok) throw new Error(`biquote ${r.status}`);
+    const data = await r.json();
+    // biquote formatı: [{symbol, name, category, ...}]
+    allAssets = (data.symbols || data || []).map(s => ({
+      id: s.symbol || s,
+      name: s.name || s.symbol || s,
+      category: guessCategory(s.symbol || s),
+      source: "biquote",
+      live: true
+    }));
+    if(!allAssets.length) throw new Error("Aktiv siyahısı boş gəldi");
+    renderAssetSelect();
+    $("sourceStatus").textContent = `Mənbə: biquote.io · ${allAssets.length} canlı aktiv · ${bakuTime(Date.now())}`;
+  }catch(e){
+    $("sourceStatus").textContent = "Aktiv kataloqu alına bilmədi: " + e.message;
+    // Fallback: ən azı əsas simvolları göstər
+    allAssets = [
+      {id:"EURUSD",name:"EUR/USD",category:"forex",source:"biquote",live:true},
+      {id:"GBPUSD",name:"GBP/USD",category:"forex",source:"biquote",live:true},
+      {id:"XAUUSD",name:"QIZIL/USD",category:"metal",source:"biquote",live:true},
+      {id:"BTCUSD",name:"BTC/USD",category:"crypto",source:"biquote",live:true},
+      {id:"ETHUSD",name:"ETH/USD",category:"crypto",source:"biquote",live:true},
+    ];
+    renderAssetSelect();
+  }
+}
+
+function guessCategory(sym){
+  const s = sym.toUpperCase();
+  if(s.includes("XAU") || s.includes("XAG")) return "metal";
+  if(s.includes("BTC") || s.includes("ETH") || s.includes("SOL") || s.includes("XRP")) return "crypto";
+  if(s.length === 6 && /^[A-Z]{6}$/.test(s)) return "forex";
+  return "other";
+}
+
+function renderAssetSelect(){
+  const sel = $("assetSelect");
+  if(currentCat === "otc"){
+    sel.innerHTML = `<option value="">— OTC pulsuz mənbə yoxdur —</option>`;
+    showOtcWarning();
+    return;
+  }
+  const filtered = currentCat === "all" ? allAssets : allAssets.filter(a => a.category === currentCat);
+  if(!filtered.length){
+    sel.innerHTML = `<option value="">Bu kateqoriyada aktiv yoxdur</option>`;
+    return;
+  }
+  sel.innerHTML = filtered.map(a =>
+    `<option value="${esc(a.id)}">${esc(a.name)} · 🟢 canlı</option>`
+  ).join("");
+  currentSymbol = filtered[0]?.id || null;
+  clearResult();
+}
+
+function showOtcWarning(){
+  $("resultBox").innerHTML = `
+    <div class="otc-warn">
+      <b>OTC aktivləri üçün pulsuz canlı mənbə hələ də yoxdur.</b><br>
+      biquote.io yalnız MT5-dən gələn real forex, kripto, qızıl və indeks CFD-lərini əhatə edir.
+      OTC üçün OTCharts (Lite, $15/ay) və ya alltradingapi (ödənişli) kimi xidmətlər mövcuddur.
+      Bu pulsuz versiyada OTC analizi <b>mövcud deyil</b>. Forex, kripto və ya qızıl seçin.
+    </div>`;
+}
+
+/* ---------- Kateqoriya tabları ---------- */
+$("catTabs").addEventListener("click", (e)=>{
+  const btn = e.target.closest(".tab");
+  if(!btn) return;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  btn.classList.add("active");
+  currentCat = btn.dataset.cat;
+  renderAssetSelect();
+});
+
+/* ---------- Təmizləmə ---------- */
+function clearResult(){
+  $("resultBox").innerHTML = "";
+  lastResult = null;
+  if(countdownTimer){ clearInterval(countdownTimer); countdownTimer = null; }
+  if(hubConn){ try{ hubConn.stop(); }catch(e){} hubConn = null; }
+  if(abortCtrl){ try{ abortCtrl.abort(); }catch(e){} abortCtrl = null; }
+  liveCandles = [];
+  wsBuffer = [];
+}
+
+$("assetSelect").addEventListener("change", (e)=>{
+  currentSymbol = e.target.value;
+  clearResult();
+});
+$("tfSelect").addEventListener("change", (e)=>{
+  currentTF = Number(e.target.value);
+  clearResult();
+});
+$("analyzeBtn").addEventListener("click", startLiveAnalysis);
+
+/* ============================================================
+   MƏLUMAT — biquote.io REST + SignalR
+   ============================================================ */
+
+/* --- İlkin OHLC şamları --- */
+async function fetchCandles(symbol, interval, limit=200){
+  const r = await fetch(`${BIQUOTE_BASE}/api/ohlc/${encodeURIComponent(symbol)}?interval=${interval}&limit=${limit}`);
+  if(!r.ok){
+    if(r.status === 404) throw new Error(`Simvol tapılmadı: ${symbol}`);
+    throw new Error(`biquote ${r.status}`);
+  }
+  const data = await r.json();
+  const bars = data.bars || data.candles || data;
+  if(!Array.isArray(bars) || !bars.length) throw new Error("Şam məlumatı boş gəldi");
+  return bars.map(b => ({
+    time: Math.floor((b.time || b.t || b.timestamp) / (String(b.time||b.t).length > 10 ? 1000 : 1)),
+    open: Number(b.open ?? b.o),
+    high: Number(b.high ?? b.h),
+    low: Number(b.low ?? b.l),
+    close: Number(b.close ?? b.c),
+    volume: Number(b.volume ?? b.v ?? 0)
+  })).filter(c => isFinite(c.close));
+}
+
+/* --- Canlı tick axını (SignalR) --- */
+function connectLive(symbol, onTick){
+  if(hubConn){ try{ hubConn.stop(); }catch(e){} }
+  hubConn = new signalR.HubConnectionBuilder()
+    .withUrl(`${BIQUOTE_BASE}/hubs/tick`)
+    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+    .build();
+
+  hubConn.on("tick", (t) => {
+    // biquote tick formatı: {symbol, mid, bid, ask, time, ...}
+    if(t.symbol && t.symbol.toUpperCase() === symbol.toUpperCase()){
+      onTick({
+        symbol: t.symbol,
+        price: Number(t.mid ?? t.price ?? t.bid ?? t.ask),
+        time: t.time ? new Date(t.time).getTime() : Date.now()
+      });
+    }
+  });
+
+  hubConn.start()
+    .then(() => {
+      hubConn.invoke("Subscribe", symbol).catch(()=>{});
+    })
+    .catch(()=>{});
+
+  hubConn.onreconnected(()=>{
+    hubConn.invoke("Subscribe", symbol).catch(()=>{});
+  });
+
+  return hubConn;
+}
+
+/* ============================================================
+   ANALİZ
+   ============================================================ */
+
+function ema(values, period){
+  const k = 2/(period+1);
+  const out = [];
+  let prev = values[0];
+  for(let i=0;i<values.length;i++){
+    prev = i===0 ? values[0] : values[i]*k + prev*(1-k);
+    out.push(prev);
+  }
+  return out;
+}
+
+function rsi(values, period=14){
+  const out = new Array(values.length).fill(null);
+  if(values.length < period+1) return out;
+  let gains=0, losses=0;
+  for(let i=1;i<=period;i++){
+    const diff = values[i]-values[i-1];
+    if(diff>=0) gains+=diff; else losses-=diff;
+  }
+  let avgGain = gains/period, avgLoss = losses/period;
+  out[period] = avgLoss===0 ? 100 : 100 - 100/(1+avgGain/avgLoss);
+  for(let i=period+1;i<values.length;i++){
+    const diff = values[i]-values[i-1];
+    const gain = diff>0?diff:0, loss = diff<0?-diff:0;
+    avgGain = (avgGain*(period-1)+gain)/period;
+    avgLoss = (avgLoss*(period-1)+loss)/period;
+    out[i] = avgLoss===0 ? 100 : 100 - 100/(1+avgGain/avgLoss);
+  }
+  return out;
+}
+
+function macd(values){
+  const e12 = ema(values,12), e26 = ema(values,26);
+  const line = e12.map((v,i)=>v-e26[i]);
+  const signal = ema(line,9);
+  const hist = line.map((v,i)=>v-signal[i]);
+  return {line, signal, hist};
+}
+
+function computeAnalysis(candles){
+  const closes = candles.map(c=>c.close);
+  const n = closes.length;
+  const last = n-1;
+
+  const ema9 = ema(closes,9), ema21 = ema(closes,21);
+  const rsiArr = rsi(closes,14);
+  const {hist} = macd(closes);
+
+  const price = closes[last];
+  const e9 = ema9[last], e21 = ema21[last];
+  const r = rsiArr[last];
+  const h = hist[last];
+  const hPrev = hist[last-1] ?? 0;
+
+  const momBars = Math.min(10, n-1);
+  const momentum = price - closes[last-momBars];
+
+  let atr=0;
+  const atrN = Math.min(14, n-1);
+  for(let i=last-atrN+1;i<=last;i++){
+    atr += Math.max(candles[i].high-candles[i].low,
+                    Math.abs(candles[i].high-candles[i-1].close),
+                    Math.abs(candles[i].low-candles[i-1].close));
+  }
+  atr /= atrN;
+
+  let bullBars=0, bearBars=0;
+  for(let i=last-2;i<=last;i++){
+    if(candles[i].close>candles[i].open) bullBars++;
+    else if(candles[i].close<candles[i].open) bearBars++;
+  }
+
+  let buyScore=0, sellScore=0;
+  if(e9 > e21) buyScore++; else if(e9 < e21) sellScore++;
+  if(price > e9) buyScore++; else if(price < e9) sellScore++;
+  if(r > 50) buyScore++; else if(r < 50) sellScore++;
+  if(h > 0 && h > hPrev) buyScore++; else if(h < 0 && h < hPrev) sellScore++;
+  if(momentum > 0) buyScore++; else if(momentum < 0) sellScore++;
+  if(bullBars > bearBars) buyScore++; else if(bearBars > bullBars) sellScore++;
+
+  let dir, strength;
+  if(buyScore > sellScore){ dir="BUY"; strength = buyScore>=5?"güclü":buyScore>=4?"orta":"zəif"; }
+  else if(sellScore > buyScore){ dir="SELL"; strength = sellScore>=5?"güclü":sellScore>=4?"orta":"zəif"; }
+  else {
+    dir = e9 >= e21 ? "BUY" : "SELL";
+    strength = "zəif";
+  }
+
+  return {
+    dir, strength,
+    indicators:{ema9:e9, ema21:e21, rsi:r, macdHist:h, momentum, atr},
+    reasons:[
+      `EMA9 ${e9>e21?">":"<"} EMA21`,
+      `RSI ${r.toFixed(1)}`,
+      `MACD ${h>0?"+":""}${h.toFixed(5)}`,
+      `Mom ${momentum>0?"+":""}${momentum.toFixed(5)}`
+    ]
+  };
+}
+
+/* ============================================================
+   CANLI ANALİZ AXINI
+   ============================================================ */
+
+async function startLiveAnalysis(){
+  const symbol = currentSymbol || $("assetSelect").value;
+  const tf = currentTF || Number($("tfSelect").value);
+  if(!symbol){ showOtcWarning(); return; }
+
+  clearResult();
+  abortCtrl = new AbortController();
+  $("resultBox").innerHTML = `<div class="card"><div class="empty">Canlı məlumat yüklənir…</div></div>`;
+
+  try{
+    // TF saniyə → biquote interval
+    const intervalMap = {1:"1m",5:"1m",15:"1m",30:"1m",60:"1m",300:"5m",900:"15m",3600:"1h"};
+    const interval = intervalMap[tf] || "1m";
+
+    const candles = await fetchCandles(symbol, interval, 200);
+    if(candles.length < 35){
+      throw new Error(`Kifayət qədər şam yoxdur (${candles.length}). Ən azı 35 lazımdır.`);
+    }
+
+    const lastCandle = candles[candles.length-1];
+    const ageMs = Date.now() - (lastCandle.time*1000);
+    if(ageMs > tf*1000*5 && tf < 300){
+      // Qısa TF-lər üçün 5 qatdan çox köhnədirsə xəbərdarlıq et, amma yenə analiz et
+      // (bazar bağlı ola bilər)
+    }
+
+    liveCandles = candles.slice();
+
+    const analysis = computeAnalysis(liveCandles);
+    const result = {
+      symbol, tf, dir: analysis.dir, strength: analysis.strength,
+      indicators: analysis.indicators, reasons: analysis.reasons,
+      lastPrice: lastCandle.close, priceTime: lastCandle.time*1000,
+      latencyMs: Math.max(0, ageMs),
+      source: "biquote.io · SignalR canlı",
+      expiresAt: Date.now() + tf*1000,
+      live: true
+    };
+
+    lastResult = result;
+    renderResult(result);
+    pushHistory(result);
+
+    // Canlı tick axınına qoşul
+    connectLive(symbol, (tick) => {
+      // Hər tick-də siqnalı yenilə (son şamı canlı qiymətlə əvəz et)
+      const now = tick.time;
+      const candleStart = Math.floor(now / (tf*1000)) * (tf*1000);
+      let cur = liveCandles[liveCandles.length-1];
+
+      if(cur.time*1000 < candleStart){
+        // Yeni şam başladı
+        cur = {
+          time: Math.floor(candleStart/1000),
+          open: tick.price, high: tick.price, low: tick.price, close: tick.price, volume: 0
+        };
+        liveCandles.push(cur);
+        if(liveCandles.length > 250) liveCandles.shift();
+      } else {
+        // Mövcud şamı yenilə
+        cur.high = Math.max(cur.high, tick.price);
+        cur.low = Math.min(cur.low, tick.price);
+        cur.close = tick.price;
+      }
+
+      if(liveCandles.length < 35) return;
+      const a = computeAnalysis(liveCandles);
+      const newRes = {
+        ...result,
+        dir: a.dir, strength: a.strength,
+        indicators: a.indicators, reasons: a.reasons,
+        lastPrice: tick.price, priceTime: tick.time,
+        latencyMs: 0,
+        expiresAt: Date.now() + tf*1000
+      };
+      lastResult = newRes;
+      renderResult(newRes);
+    });
+
+  }catch(e){
+    if(e.name === "AbortError") return;
+    $("resultBox").innerHTML = `
+      <div class="result error">
+        <div style="font-size:16px;font-weight:700;color:#f59e0b">Texniki vəziyyət</div>
+        <div class="meta">${esc(e.message)}</div>
+      </div>`;
+  }
+}
+
+/* ============================================================
+   GÖRÜNÜŞ
+   ============================================================ */
+
+function renderResult(res){
+  const cls = res.dir === "BUY" ? "buy" : "sell";
+  const weak = res.strength === "zəif";
+  const dec = res.symbol.includes("BTC") || res.symbol.includes("ETH") ? 2 : 5;
+
+  $("resultBox").innerHTML = `
+    <div class="result ${cls}">
+      <div class="dir ${cls}">${res.dir}</div>
+      <div class="meta">
+        <div><b>${esc(res.symbol)}</b> · ${TF_LABEL[res.tf]}</div>
+        <div>Son qiymət: <b>${fmtPrice(res.lastPrice, dec)}</b></div>
+        <div>Qiymətin vaxtı: ${bakuTime(res.priceTime)} (Bakı)</div>
+        <div>Gecikmə: ${(res.latencyMs/1000).toFixed(1)} san</div>
+        <div>Mənbə: ${esc(res.source)}</div>
+        <div style="margin-top:6px">
+          ${weak ? '<span class="badge weak">Zəif uyğunluq</span>' : `<span class="badge">${esc(res.strength)} uyğunluq</span>`}
+          <span class="badge live">CANLI</span>
+        </div>
+      </div>
+      <div class="ind-grid">
+        <div class="ind">EMA 9<b>${fmtPrice(res.indicators.ema9, dec)}</b></div>
+        <div class="ind">EMA 21<b>${fmtPrice(res.indicators.ema21, dec)}</b></div>
+        <div class="ind">RSI 14<b>${res.indicators.rsi.toFixed(1)}</b></div>
+        <div class="ind">MACD hist<b>${res.indicators.macdHist.toFixed(5)}</b></div>
+      </div>
+      <div class="meta" style="margin-top:10px">${res.reasons.map(esc).join(" · ")}</div>
+      <div class="countdown" id="countdown">${TF_LABEL[res.tf]}</div>
+      <div class="meta">Siqnalın bitmə vaxtı: ${bakuTime(res.expiresAt)} (Bakı)</div>
+      <button class="copy-btn" id="copyBtn">Nəticəni kopyala</button>
+    </div>`;
+
+  $("copyBtn").addEventListener("click", ()=>{
+    const txt = `${res.symbol} | ${res.dir} | ${TF_LABEL[res.tf]} | Qiymət: ${fmtPrice(res.lastPrice, dec)} | ${bakuTime(res.priceTime)} | GPT Trading Pro`;
+    navigator.clipboard?.writeText(txt).then(()=>{
+      $("copyBtn").textContent = "Kopyalandı ✓";
+      setTimeout(()=>{ if($("copyBtn")) $("copyBtn").textContent = "Nəticəni kopyala"; }, 1500);
+    });
+  });
+
+  startCountdown(res.expiresAt);
+}
+
+function startCountdown(expiresAt){
+  if(countdownTimer) clearInterval(countdownTimer);
+  const tick = ()=>{
+    const el = $("countdown");
+    if(!el) return;
+    const left = Math.max(0, Math.floor((expiresAt - Date.now())/1000));
+    if(left <= 0){
+      el.textContent = "Siqnal bitdi";
+      el.style.color = "var(--muted)";
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+      return;
+    }
+    const m = String(Math.floor(left/60)).padStart(2,"0");
+    const s = String(left%60).padStart(2,"0");
+    el.textContent = `${m}:${s}`;
+  };
+  tick();
+  countdownTimer = setInterval(tick, 1000);
+}
+
+/* ---------- Tarixçə ---------- */
+function pushHistory(res){
+  let hist = [];
+  try{ hist = JSON.parse(localStorage.getItem("gtp_live_history")||"[]"); }catch(e){}
+  hist.unshift({
+    symbol: res.symbol, tf: res.tf, dir: res.dir,
+    price: res.lastPrice, time: res.priceTime, at: Date.now()
+  });
+  hist = hist.slice(0,20);
+  localStorage.setItem("gtp_live_history", JSON.stringify(hist));
+  renderHistory(hist);
+}
+
+function renderHistory(hist){
+  if(!hist.length){ $("historyBox").style.display="none"; return; }
+  $("historyBox").style.display="block";
+  $("historyList").innerHTML = hist.map(h=>`
+    <div class="h-item">
+      <div>
+        <b>${esc(h.symbol)}</b> · ${TF_LABEL[h.tf]||h.tf}
+        <div style="color:var(--muted);font-size:11px">${bakuTime(h.time)}</div>
+      </div>
+      <div class="dir ${h.dir==="BUY"?"buy":"sell"}">${h.dir}</div>
+    </div>`).join("");
+}
+
+/* ---------- Başlat ---------- */
+loadAssets();
+try{
+  const hist = JSON.parse(localStorage.getItem("gtp_live_history")||"[]");
+  if(hist.length) renderHistory(hist);
+}catch(e){}
+</script>
+</body>
+</html>
